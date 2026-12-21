@@ -72,7 +72,8 @@ jobs:
           set -euo pipefail
           cd dist
           ls -lh
-          tar -tJf ./*.tar.xz | head -n 10
+          tar -tJf ./*.tar.xz > /tmp/artifact-list
+          head -n 10 /tmp/artifact-list
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
