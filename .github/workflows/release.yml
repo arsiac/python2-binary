@@ -1,0 +1,85 @@
+name: Release Python 2 binary
+
+on:
+  workflow_dispatch:
+    inputs:
+      python_version:
+        description: Python version (only 2.7.18 is supported)
+        required: true
+        default: "2.7.18"
+        type: string
+      glibc_version:
+        description: glibc baseline (Debian image used for the build)
+        required: true
+        default: "2.41"
+        type: choice
+        options:
+          - "2.28"
+          - "2.31"
+          - "2.36"
+          - "2.41"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve Debian build image
+        id: base
+        env:
+          PYTHON_VERSION: ${{ inputs.python_version }}
+          GLIBC_VERSION: ${{ inputs.glibc_version }}
+        run: |
+          set -euo pipefail
+          if [ "$PYTHON_VERSION" != "2.7.18" ]; then
+            echo "only Python 2.7.18 is supported (got $PYTHON_VERSION)" >&2
+            exit 1
+          fi
+          case "$GLIBC_VERSION" in
+            2.28) image=debian:10-slim; archived=1 ;;
+            2.31) image=debian:11-slim; archived=1 ;;
+            2.36) image=debian:12-slim; archived=0 ;;
+            2.41) image=debian:13-slim; archived=0 ;;
+            *) echo "unsupported glibc version: $GLIBC_VERSION" >&2; exit 1 ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "archived=$archived" >> "$GITHUB_OUTPUT"
+
+      - name: Build artifact
+        env:
+          PYTHON_VERSION: ${{ inputs.python_version }}
+          GLIBC_VERSION: ${{ inputs.glibc_version }}
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+          ARCHIVED: ${{ steps.base.outputs.archived }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            -e PYTHON_VERSION \
+            -e GLIBC_VERSION \
+            -e ARCHIVED \
+            "$BASE_IMAGE" \
+            bash scripts/build.sh
+
+      - name: Verify artifact
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -lh
+          tar -tJf ./*.tar.xz | head -n 10
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: python-v${{ inputs.python_version }}-glibc${{ inputs.glibc_version }}
+          name: Python ${{ inputs.python_version }} (glibc ${{ inputs.glibc_version }})
+          generate_release_notes: true
+          overwrite_files: true
+          files: |
+            dist/python-v${{ inputs.python_version }}-glibc${{ inputs.glibc_version }}-linux-*.tar.xz
