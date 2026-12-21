@@ -13,8 +13,9 @@ Trigger **Actions → Release Python 2 binary → Run workflow** with:
 
 The workflow compiles Python in the matching Debian container,
 bundles third-party shared libraries with a relative `RUNPATH` 
-(so only glibc remains a system dependency), and uploads a
-`python-v2.7.18-glibc<version>-linux-amd64.tar.xz` archive to a Release.
+(so only glibc remains a system dependency), and uploads archives for
+both amd64 and arm64 (`python-v2.7.18-glibc<version>-linux-<arch>.tar.xz`)
+to a Release.
 
 ## License
 

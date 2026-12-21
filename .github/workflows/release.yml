@@ -24,7 +24,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
 
@@ -74,6 +82,32 @@ jobs:
           ls -lh
           tar -tJf ./*.tar.xz > /tmp/artifact-list
           head -n 10 /tmp/artifact-list
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-${{ inputs.python_version }}-glibc${{ inputs.glibc_version }}-linux-${{ matrix.arch }}
+          path: dist/*.tar.xz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify artifacts
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -lh
+          for f in ./*.tar.xz; do
+            tar -tJf "$f" > /dev/null
+          done
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
