@@ -84,7 +84,7 @@ jobs:
           head -n 10 /tmp/artifact-list
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: python-${{ inputs.python_version }}-glibc${{ inputs.glibc_version }}-linux-${{ matrix.arch }}
           path: dist/*.tar.xz
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true
